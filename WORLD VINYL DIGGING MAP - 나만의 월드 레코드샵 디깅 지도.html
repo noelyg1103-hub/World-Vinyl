@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WORLD VINYL DIGGING MAP - 나만의 월드 레코드샵 디깅 지도</title>
+
+  <!-- Open Graph Meta Tags for KakaoTalk & Social Link Previews -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="WORLD VINYL DIGGING MAP - 나만의 월드 레코드샵 디깅 지도" />
+  <meta property="og:description" content="영국 맨체스터, 일본 도쿄 디스크유니온, 뉴질랜드 남섬, 중국 전역(홍콩·마카오·대만 포함) 레코드샵 디깅 지도와 방문 체크리스트" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            vinyl: {
+              bg: '#121212',
+              surface: '#1a1a1a',
+              card: '#222222',
+              border: '#2e2e2e',
+              amber: '#e5a93c',
+              gold: '#f3c669',
+              muted: '#9ca3af'
+            }
+          },
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            display: ['Oswald', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #121212;
+      color: #f4f4f5;
+      overflow: hidden;
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #1a1a1a; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #333333; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #e5a93c; }
+
+    /* Spinning LP Pin with Count Badge */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .lp-marker-wrap {
+      background: transparent;
+      border: none;
+    }
+    .lp-pin {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .lp-pin:hover, .lp-pin.active {
+      transform: scale(1.22);
+    }
+    .lp-disc {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background:
+        repeating-radial-gradient(circle at center, #181818 0px, #181818 2px, #252525 3px, #111111 4px);
+      border: 2px solid #f3c669;
+      box-shadow: 0 0 12px rgba(229, 169, 60, 0.45), 0 4px 10px rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lp-pin:hover .lp-disc, .lp-pin.active .lp-disc {
+      animation: spinSlow 2.6s linear infinite;
+      box-shadow: 0 0 18px rgba(243, 198, 105, 0.85), 0 6px 14px rgba(0, 0, 0, 0.9);
+    }
+    .lp-label {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #e5a93c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lp-label::after {
+      content: '';
+      width: 3.5px;
+      height: 3.5px;
+      border-radius: 50%;
+      background: #121212;
+    }
+    .lp-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 9999px;
+      background: #e5a93c;
+      color: #121212;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #121212;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.65);
+      line-height: 1;
+      z-index: 2;
+    }
+
+    /* Leaflet Dark Popup */
+    .leaflet-popup-content-wrapper {
+      background: #1a1a1a !important;
+      color: #f4f4f5 !important;
+      border: 1px solid #3a3a3a !important;
+      border-radius: 14px !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85) !important;
+      padding: 0 !important;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      min-width: 270px;
+      max-width: 330px;
+    }
+    .leaflet-popup-tip {
+      background: #1a1a1a !important;
+      border: 1px solid #3a3a3a !important;
+    }
+    .leaflet-popup-close-button {
+      color: #9ca3af !important;
+      padding: 8px 10px 0 0 !important;
+      font-size: 18px !important;
+    }
+    .leaflet-popup-close-button:hover { color: #f3c669 !important; }
+
+    .leaflet-control-zoom a {
+      background-color: #1a1a1a !important;
+      color: #f4f4f5 !important;
+      border-color: #2e2e2e !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #2a2a2a !important;
+      color: #f3c669 !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(18, 18, 18, 0.78) !important;
+      color: #71717a !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a { color: #a1a1aa !important; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="bg-vinyl-surface border-b border-vinyl-border px-4 py-3 flex flex-col gap-2.5 shrink-0 z-20">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-zinc-900 via-zinc-800 to-vinyl-amber/80 border border-vinyl-gold/60 flex items-center justify-center shadow-lg shadow-amber-500/10 shrink-0">
+          <div class="w-3.5 h-3.5 rounded-full bg-vinyl-amber flex items-center justify-center">
+            <div class="w-1 h-1 rounded-full bg-black"></div>
+          </div>
+        </div>
+        <div>
+          <h1 class="font-display text-lg sm:text-2xl font-bold tracking-wider text-vinyl-gold leading-none">
+            WORLD VINYL DIGGING MAP
+          </h1>
+          <p class="text-[11px] text-zinc-400 mt-0.5">나만의 월드 레코드샵 디깅 지도 · UK / JP / NZ / CN</p>
+        </div>
+      </div>
+
+      <!-- Progress & Add Button -->
+      <div class="flex items-center gap-2 text-xs font-medium">
+        <span class="px-3 py-1 rounded-full bg-vinyl-amber/15 text-vinyl-gold border border-vinyl-amber/40 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-check text-vinyl-amber"></i>
+          <span>방문 <strong id="visitedCount">0</strong> / <strong id="totalShopsCount">0</strong></span>
+        </span>
+        <span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700 items-center gap-1.5">
+          <i class="fa-solid fa-city text-vinyl-amber"></i>
+          <span><strong id="totalCitiesCount">0</strong>개 도시</span>
+        </span>
+        <button id="openAddModalBtn"
+          class="px-3 py-1.5 rounded-lg bg-vinyl-amber hover:bg-vinyl-gold text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-amber-500/15">
+          <i class="fa-solid fa-plus"></i>
+          <span class="hidden sm:inline">매장 추가</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Country / Region Filter Buttons -->
+    <div id="regionFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <!-- Rendered by JS -->
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col-reverse md:flex-row overflow-hidden relative">
+
+    <!-- Left Sidebar -->
+    <aside class="w-full md:w-[380px] lg:w-[420px] h-[48%] md:h-full bg-vinyl-surface border-t md:border-t-0 md:border-r border-vinyl-border flex flex-col shrink-0 z-10">
+      <!-- Search Bar -->
+      <div class="p-3 border-b border-vinyl-border bg-vinyl-surface">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-sm"></i>
+          <input id="searchInput" type="text" placeholder="국가, 도시명, 레코드샵 이름 검색..."
+            class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg pl-9 pr-8 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition" />
+          <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 text-xs cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="flex items-center justify-between mt-2 px-1 text-[11px] text-zinc-400">
+          <span>표시 중: <strong id="filteredCityCount" class="text-vinyl-gold">0</strong>개 도시 · <strong id="filteredShopCount" class="text-vinyl-gold">0</strong>개 매장</span>
+          <button id="fitAllBtn" class="text-vinyl-gold hover:text-vinyl-amber flex items-center gap-1 transition cursor-pointer">
+            <i class="fa-solid fa-earth-asia"></i> 전체 지도
+          </button>
+        </div>
+      </div>
+
+      <!-- Shop List Container -->
+      <div id="shopListContainer" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-3">
+        <!-- Rendered dynamically -->
+      </div>
+    </aside>
+
+    <!-- Right Map Area -->
+    <section class="flex-1 h-[52%] md:h-full relative bg-[#121212]">
+      <div id="map" class="w-full h-full z-0"></div>
+      <div class="hidden sm:flex absolute bottom-5 right-4 z-[400] items-center gap-2 bg-vinyl-surface/90 backdrop-blur border border-vinyl-border px-3 py-1.5 rounded-full text-[11px] text-zinc-300 shadow-xl">
+        <span class="w-2 h-2 rounded-full bg-vinyl-amber animate-pulse"></span>
+        <span>회전 LP 핀을 클릭해 도시별 매장을 확인하세요</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add New Record Shop Modal -->
+  <div id="addModal" class="hidden fixed inset-0 z-[1100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-vinyl-surface border border-vinyl-border rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-vinyl-border flex items-center justify-between">
+        <h2 class="text-base font-bold text-vinyl-gold flex items-center gap-2">
+          <i class="fa-solid fa-record-vinyl text-vinyl-amber"></i>
+          새 레코드샵 추가
+        </h2>
+        <button id="closeAddModalBtn" class="text-zinc-400 hover:text-zinc-100 text-lg cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="addShopForm" class="p-5 space-y-3.5 text-sm">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">레코드샵 이름 *</label>
+          <input id="newShopName" required type="text" placeholder="예: Rough Trade East"
+            class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg px-3 py-2 text-zinc-100 outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">국가 / 권역 *</label>
+            <select id="newShopRegion"
+              class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg px-3 py-2 text-zinc-100 outline-none">
+              <option value="영국">영국</option>
+              <option value="일본">일본</option>
+              <option value="뉴질랜드">뉴질랜드</option>
+              <option value="중국 화동">중국 화동</option>
+              <option value="중국 화남">중국 화남</option>
+              <option value="중국 화중">중국 화중</option>
+              <option value="중국 서남">중국 서남</option>
+              <option value="중국 화북·동북">중국 화북·동북</option>
+              <option value="중국 서북">중국 서북</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">도시명 *</label>
+            <input id="newShopCity" required type="text" placeholder="예: 런던(London)"
+              class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg px-3 py-2 text-zinc-100 outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">세부 지역 / 주소 (선택)</label>
+          <input id="newShopProvince" type="text" placeholder="예: Shoreditch / 구역명"
+            class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg px-3 py-2 text-zinc-100 outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">위도 (Latitude) *</label>
+            <input id="newShopLat" required type="number" step="any" placeholder="예: 51.5245"
+              class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg px-3 py-2 text-zinc-100 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">경도 (Longitude) *</label>
+            <input id="newShopLng" required type="number" step="any" placeholder="예: -0.0748"
+              class="w-full bg-vinyl-bg border border-vinyl-border focus:border-vinyl-amber rounded-lg px-3 py-2 text-zinc-100 outline-none" />
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="cancelAddModalBtn"
+            class="px-4 py-2 rounded-lg border border-vinyl-border text-zinc-300 hover:bg-zinc-800 text-xs font-medium cursor-pointer">
+            취소
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-lg bg-vinyl-amber hover:bg-vinyl-gold text-zinc-950 font-bold text-xs cursor-pointer">
+            지도에 추가
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[1200] bg-zinc-900 border border-vinyl-amber/70 text-vinyl-gold px-4 py-2 rounded-xl text-xs font-medium shadow-2xl flex items-center gap-2">
+    <i class="fa-solid fa-circle-check text-vinyl-amber"></i>
+    <span id="toastMsg">저장되었습니다.</span>
+  </div>
+
+  <script>
+    // LocalStorage Keys
+    const VISITED_KEY = 'world_vinyl_digging_visited_v2';
+    const MEMO_KEY = 'world_vinyl_digging_memos_v2';
+    const CUSTOM_SHOPS_KEY = 'world_vinyl_digging_custom_v2';
+
+    const REGIONS = [
+      '전체', '영국', '일본', '뉴질랜드',
+      '중국 화동', '중국 화남', '중국 화중', '중국 서남', '중국 화북·동북', '중국 서북'
+    ];
+
+    // Base Global Record Shop Dataset
+    const BASE_CITIES_DATA = [
+      // === 1. UK (영국) - Manchester ===
+      {
+        id: 'uk-manchester', region: '영국', province: 'Greater Manchester', city: '맨체스터(Manchester)', lat: 53.4839, lng: -2.2367,
+        shops: ['Vinyl Exchange', 'Vinyl Revival']
+      },
+
+      // === 2. Japan (일본) - Tokyo Disk Union (Shibuya 4, Shinjuku 13, Ochanomizu 2, Shimokitazawa 1) ===
+      {
+        id: 'jp-shibuya', region: '일본', province: '도쿄도(東京都)', city: '시부야(渋谷)', lat: 35.6619, lng: 139.6989,
+        shops: [
+          'Disk Union 渋谷ロック館 (Shibuya Rock)',
+          'Disk Union 渋谷クラブミュージックショップ (Shibuya Club Music)',
+          'Disk Union 渋谷ジャズ/レアグルーヴ館 (Shibuya Jazz/Rare Groove)',
+          'Disk Union 渋谷中古センター (Shibuya Secondhand Center)'
+        ]
+      },
+      {
+        id: 'jp-shinjuku', region: '일본', province: '도쿄도(東京都)', city: '신주쿠(新宿)', lat: 35.6908, lng: 139.7044,
+        shops: [
+          'Disk Union 新宿ロックレコードストア (Shinjuku Rock Record Store)',
+          'Disk Union 新宿ロック新品ストア (Shinjuku Rock New Store)',
+          'Disk Union 新宿日本のロック・インディーズ館 (Japanese Rock & Indies)',
+          'Disk Union 新宿ジャズ館 (Shinjuku Jazz)',
+          'Disk Union 新宿ソウル・ダンスミュージックショップ (Soul/Dance)',
+          'Disk Union 新宿クラブミュージックショップ (Club Music)',
+          'Disk Union 新宿クラシック館 (Classical)',
+          'Disk Union 新宿ヘヴィメタル館 (Heavy Metal)',
+          'Disk Union 新宿パンクマーケット (Punk Market)',
+          'Disk Union 新宿ラテン・ブラジル館 (Latin/Brazil)',
+          'Disk Union 新宿プログレッシヴ・ロック館 (Progressive Rock)',
+          'Disk Union 新宿アニメ・ゲームミュージックストア (Anime/Game Music)',
+          'Disk Union 新宿昭和歌謡館 (Showa Kayo)'
+        ]
+      },
+      {
+        id: 'jp-ochanomizu', region: '일본', province: '도쿄도(東京都)', city: '오차노미즈(御茶ノ水)', lat: 35.6995, lng: 139.7647,
+        shops: [
+          'Disk Union お茶の水駅前店 (Ochanomizu Ekimae)',
+          'Disk Union お茶の水ハードロック/ヘヴィメタル館 (Hard Rock/Metal)'
+        ]
+      },
+      {
+        id: 'jp-shimokitazawa', region: '일본', province: '도쿄도(東京都)', city: '시모키타자와(下北沢)', lat: 35.6615, lng: 139.6669,
+        shops: ['Disk Union 下北沢店 (Shimokitazawa)']
+      },
+
+      // === 3. New Zealand (뉴질랜드) - South Island ===
+      {
+        id: 'nz-south', region: '뉴질랜드', province: 'South Island (남섬)', city: '넬슨/남섬(South Island)', lat: -41.2706, lng: 173.2840,
+        shops: ['The Record Keeper']
+      },
+
+      // === 4. China (중국 전역 - 홍콩·마카오·대만 포함) ===
+      // 화동 (华东)
+      {
+        id: 'cn-shanghai', region: '중국 화동', province: '상하이(上海)', city: '상하이(上海)', lat: 31.2304, lng: 121.4737,
+        shops: ['링샹문화 (Lingxiang Culture LP)']
+      },
+      {
+        id: 'cn-suzhou', region: '중국 화동', province: '장쑤(江苏)', city: '쑤저우(苏州)', lat: 31.2989, lng: 120.5853,
+        shops: ['双联音像', '河马唱片', '黑胶猩猩Gorilla Viny（锦帆小区店）', '迷你黑胶café·Whishy Bar', '摇摆廊', 'DV']
+      },
+      {
+        id: 'cn-nanjing', region: '중국 화동', province: '장쑤(江苏)', city: '난징(南京)', lat: 32.0603, lng: 118.7969,
+        shops: ['WOO CLOUD 唱片酒吧', '红帆', '未来音乐', '1701 Open Space 文化客厅', '爱乐坊']
+      },
+      {
+        id: 'cn-wuxi', region: '중국 화동', province: '장쑤(江苏)', city: '우시(无锡)', lat: 31.4912, lng: 120.3119,
+        shops: ['湖心乌托邦-平克唱片']
+      },
+      {
+        id: 'cn-yangzhou', region: '중국 화동', province: '장쑤(江苏)', city: '양저우(扬州)', lat: 32.3942, lng: 119.4129,
+        shops: ['老许和黑胶市集']
+      },
+      {
+        id: 'cn-hangzhou', region: '중국 화동', province: '저장(浙江)', city: '항저우(杭州)', lat: 30.2741, lng: 120.1551,
+        shops: ["维迦唱片Veigar's Records", '聆翔文化黑胶唱片 (Lingxiang Culture)', '雨魂唱片Rhost Trade', '考拉唱片', '模糊唱片', '白熊vinylbar', '节奏商店', 'The Box']
+      },
+      {
+        id: 'cn-ningbo', region: '중국 화동', province: '저장(浙江)', city: '닝보(宁波)', lat: 29.8683, lng: 121.5440,
+        shops: ['星动力唱片馆', 'INK黑胶唱片（秀水街历史文化街区）']
+      },
+      {
+        id: 'cn-hefei', region: '중국 화동', province: '안후이(安徽)', city: '허페이(合肥)', lat: 31.8206, lng: 117.2272,
+        shops: ['小金刚的唱片&漫画（罍街店）', 'LOUVRErecordstore', '没有胶滤']
+      },
+      {
+        id: 'cn-fuzhou', region: '중국 화동', province: '푸젠(福建)', city: '푸저우(福州)', lat: 26.0745, lng: 119.2965,
+        shops: ['希望音响', '好吃唱片']
+      },
+      {
+        id: 'cn-xiamen', region: '중국 화동', province: '푸젠(福建)', city: '샤먼(厦门)', lat: 24.4798, lng: 118.0894,
+        shops: ['INSULAR RECORDS 离岛唱片', 'JukeBox vinyl&BAR', '好厅（磐基中心店）']
+      },
+      {
+        id: 'cn-nanchang', region: '중국 화동', province: '장시(江西)', city: '난창(南昌)', lat: 28.6820, lng: 115.8579,
+        shops: ['阿鹏音乐店', '任意歪啱Random Vinyl', '红馆行·黑胶唱片试听（黑胶小酒馆）']
+      },
+      {
+        id: 'cn-shangrao', region: '중국 화동', province: '장시(江西)', city: '상라오(上饶)', lat: 28.4549, lng: 117.9434,
+        shops: ['M149 Studio']
+      },
+      {
+        id: 'tw-taipei', region: '중국 화동', province: '대만(台湾)', city: '타이베이(台北)', lat: 25.0330, lng: 121.5654,
+        shops: ['5大唱片台北站前店', '5大唱片（台北忠孝店）', '佳佳唱片中华店', '佳佳唱片-汉口店', '誠品生活松菸', '個體戶indimusic', '泽龙唱片', '爱乐唱片', '韵顺唱片Wind Song', '唱片共和国', '启元唱片', '合友唱片', '小白兔唱片', '上扬唱片']
+      },
+      {
+        id: 'tw-tainan', region: '중국 화동', province: '대만(台湾)', city: '타이난(台南)', lat: 22.9997, lng: 120.2270,
+        shops: ['5大唱片台南北门店', '32唱片行']
+      },
+      {
+        id: 'tw-kaohsiung', region: '중국 화동', province: '대만(台湾)', city: '가오슝(高雄)', lat: 22.6273, lng: 120.3014,
+        shops: ['乐虹二手唱片', '尚音唱片', '小宋唱片', '艾比路唱片行Abbey Road Record Store']
+      },
+      {
+        id: 'tw-taichung', region: '중국 화동', province: '대만(台湾)', city: '타이중(台中)', lat: 24.1477, lng: 120.6736,
+        shops: ['5大唱片']
+      },
+      {
+        id: 'tw-changhua', region: '중국 화동', province: '대만(台湾)', city: '장화현(彰化县)', lat: 24.0518, lng: 120.5161,
+        shops: ['鹿港小郑黑胶唱片']
+      },
+      {
+        id: 'tw-taoyuan', region: '중국 화동', province: '대만(台湾)', city: '타오위안(桃园)', lat: 24.9936, lng: 121.3010,
+        shops: ['五大唱片桃园站前店']
+      },
+
+      // 화남 (华南)
+      {
+        id: 'cn-guangzhou', region: '중국 화남', province: '광둥(广东)', city: '광저우(广州)', lat: 23.1291, lng: 113.2644,
+        shops: ['老虎上树黑胶咖啡馆（圣心教堂店）', 'portal', '臻音堂', 'Disc Jocker迪士乔克', 'soullesstune', '爱乐坊（广州购书中心店）', '笨蛋节奏·音乐便利店', '海之桥碟铺']
+      },
+      {
+        id: 'cn-foshan', region: '중국 화남', province: '광둥(广东)', city: '포산(佛山)', lat: 23.0215, lng: 113.1214,
+        shops: ['国安电器', 'Vocalist黑胶金唱片店', 'BlueSky音乐咖啡馆', '困兽唱片']
+      },
+      {
+        id: 'cn-jiangmen', region: '중국 화남', province: '광둥(广东)', city: '장먼(江门)', lat: 22.5787, lng: 113.0819,
+        shops: ['红馆行（东方雅居店）']
+      },
+      {
+        id: 'cn-dongguan', region: '중국 화남', province: '광둥(广东)', city: '둥관(东莞)', lat: 23.0207, lng: 113.7518,
+        shops: ['声音图书馆（东莞·南城店）', '声音图书馆（东莞·莞城店）']
+      },
+      {
+        id: 'cn-huizhou', region: '중국 화남', province: '광둥(广东)', city: '후이저우(惠州)', lat: 23.1118, lng: 114.4162,
+        shops: ['Punch唱片屋']
+      },
+      {
+        id: 'cn-shenzhen', region: '중국 화남', province: '광둥(广东)', city: '선전(深圳)', lat: 22.5431, lng: 114.0579,
+        shops: ['黑胶房子', '旧天堂书店', 'bagel records贝果唱片', 'ECHO回声黑胶唱片咖啡馆', '幻樂園（南头古城店）', '幻樂園（K11海邊序幕店）', '聆听老唱片', '见本盘STUFF唱片商店']
+      },
+      {
+        id: 'cn-nanning', region: '중국 화남', province: '광시(广西)', city: '난닝(南宁)', lat: 22.8170, lng: 108.3665,
+        shops: ['LOFI.失真唱片店', '浩声音悦荟（盛天地店）', '鸟毛CASA潮玩黑胶唱片店', 'Sparkle Bookstore灵感书店']
+      },
+      {
+        id: 'cn-guilin', region: '중국 화남', province: '광시(广西)', city: '구이린(桂林)', lat: 25.2736, lng: 110.2900,
+        shops: ['我来音乐酷', '枫声唱片']
+      },
+      {
+        id: 'cn-haikou', region: '중국 화남', province: '하이난(海南)', city: '하이커우(海口)', lat: 20.0440, lng: 110.1999,
+        shops: ['东西鼎盛音像唱片']
+      },
+      {
+        id: 'cn-wanning', region: '중국 화남', province: '하이난(海南)', city: '완닝(万宁)', lat: 18.7962, lng: 110.3888,
+        shops: ['灯塔唱片咖啡店Beacon']
+      },
+      {
+        id: 'cn-lingshui', region: '중국 화남', province: '하이난(海南)', city: '링수이(陵水)', lat: 18.5050, lng: 110.0372,
+        shops: ['麦克音乐唱片']
+      },
+      {
+        id: 'hk-kowloon', region: '중국 화남', province: '홍콩(香港)', city: '구룡(九龙)', lat: 22.3193, lng: 114.1694,
+        shops: ['Vinyl Hero（惠康大厦店）', '添记镭射唱片行', '恒星唱片', '韵汇唱片', 'Kubrick（油麻地店）', '精美唱片', '唱片专门店（中侨商业大厦店）', 'CD Warehouse（始创中心）', 'CD Warehouse（创纪之城5期APM）', 'space audio 无间音响', 'Analog Dept', 'infree record', 'zoo records', 'white noise Records', '节拍唱片']
+      },
+      {
+        id: 'hk-island', region: '중국 화남', province: '홍콩(香港)', city: '홍콩섬(香港岛)', lat: 22.2783, lng: 114.1747,
+        shops: ['宝韵唱片', '旧经典唱片（旺兴大厦店）', '波斯富唱片公司Percival Records Company', 'CD Warehouse（太古城中心店）', 'CD Warehouse（荃湾广场店）', 'CD Warehouse（皇室堡店）', 'sam the record man 唱片博物馆', 'Stone Cold Records黑胶唱片店（中环店）', '辉煌唱片DVD']
+      },
+      {
+        id: 'hk-nt', region: '중국 화남', province: '홍콩(香港)', city: '신계(新界)', lat: 22.3814, lng: 114.1889,
+        shops: ['CD WAREHOUSE（新城市广场）']
+      },
+      {
+        id: 'mo-macau', region: '중국 화남', province: '마카오(澳门)', city: '다탕구(大堂区)', lat: 22.1987, lng: 113.5439,
+        shops: ['Music Macau 澳门音乐黑胶CD用品专门店', 'whatZup', '远盛影视', '歌谣koio1985']
+      },
+
+      // 화중 (华中)
+      {
+        id: 'cn-wuhan', region: '중국 화중', province: '후베이(湖北)', city: '우한(武汉)', lat: 30.5928, lng: 114.3055,
+        shops: ['小宋唱片（古城店）', '小宋唱片（江汉路分店）', '小宋唱片（汉街总店）', '小宋唱片（博物馆分店）', '十字街头唱片行', '黑胶星球（华发中城商都店）', '黑胶星球（KIC PARK创新天地店）', 'Dragon Groove唱片音响']
+      },
+      {
+        id: 'cn-changsha', region: '중국 화중', province: '후난(湖南)', city: '창사(长沙)', lat: 28.2282, lng: 112.9388,
+        shops: ['飞鸟和鱼唱片行（量子店）', '佛里灯', 'digger space', '小宋唱片（太平街店）', '小宋唱片（湘江新区店）', '小宋唱片', '乐典影音（定王台公寓店）']
+      },
+
+      // 서남 (西南)
+      {
+        id: 'cn-chongqing', region: '중국 서남', province: '충칭(重庆)', city: '충칭(重庆)', lat: 29.5630, lng: 106.5516,
+        shops: ['觉醒唱片Awakening Records', 'Soul Town音乐商店（山城巷店）', 'Soul Town音乐商店', '鲸鱼岛唱片', '清音阁音像', 'ThreeH Records', '水鸟唱片', '茶药小东唱片音响']
+      },
+      {
+        id: 'cn-chengdu', region: '중국 서남', province: '쓰촨(四川)', city: '청두(成都)', lat: 30.5728, lng: 104.0668,
+        shops: ['柏林之声一听钟情', '高瑞廷老唱片', '张大炮的唱片店', '不快进的唱片（Streaming Records）', '明堂士多', '朋克唱片行（富力天汇购物广场店）', '十万嬉皮唱片店', '成都旧时光（七家巷店）', '舊廠唱片', '白兔唱片白兔町BacktoInn', '声瘾唱片', 'New Noise', '新澳星音像（桐梓林东路店）']
+      },
+      {
+        id: 'cn-kunming', region: '중국 서남', province: '윈난(云南)', city: '쿤밍(昆明)', lat: 24.8801, lng: 102.8329,
+        shops: ['白兔唱片白兔町BacktoInn', '声纹研究所', '胶片俱乐部｜FilmClub', '承华唱片']
+      },
+      {
+        id: 'cn-dali', region: '중국 서남', province: '윈난(云南)', city: '다리(大理)', lat: 25.6065, lng: 100.2676,
+        shops: ['启德唱片', '一十一唱片vintage']
+      },
+      {
+        id: 'cn-guiyang', region: '중국 서남', province: '구이저우(贵州)', city: '구이양(贵阳)', lat: 26.6470, lng: 106.6302,
+        shops: ['ECHO回声黑胶餐厅', 'ECHO回声黑胶咖啡馆', '叁拾叁赫兹唱片行', '四重奏回声黑胶唱片咖啡馆', 'Jump Record跃動唱片']
+      },
+
+      // 화북·동북 (华北·东北)
+      {
+        id: 'cn-shijiazhuang', region: '중국 화북·동북', province: '허베이(河北)', city: '스자좡(石家庄)', lat: 38.0428, lng: 114.5149,
+        shops: ['乐微堂唱片商行', 'Cookies Vinyl', 'Stone Jazz', 'City Moat Space']
+      },
+      {
+        id: 'cn-qinhuangdao', region: '중국 화북·동북', province: '허베이(河北)', city: '친황다오(秦皇岛)', lat: 39.9354, lng: 119.6005,
+        shops: ['经典音像专卖店']
+      },
+      {
+        id: 'cn-baoding', region: '중국 화북·동북', province: '허베이(河北)', city: '바오딩(保定)', lat: 38.8740, lng: 115.4646,
+        shops: ['百乐唱片', 'Banana records']
+      },
+      {
+        id: 'cn-hohhot', region: '중국 화북·동북', province: '내몽골(内蒙古)', city: '후허하오터(呼和浩特)', lat: 40.8424, lng: 111.7492,
+        shops: ['普逻书店']
+      },
+      {
+        id: 'cn-shenyang', region: '중국 화북·동북', province: '랴오닝(辽宁)', city: '선양(沈阳)', lat: 41.8057, lng: 123.4315,
+        shops: ['Middle Records 米豆唱片', '夏日友人summer guys', '空之穴CAFE', '潮汐唱片']
+      },
+      {
+        id: 'cn-dalian', region: '중국 화북·동북', province: '랴오닝(辽宁)', city: '다롄(大连)', lat: 38.9140, lng: 121.6147,
+        shops: ['泰和黑胶音乐']
+      },
+      {
+        id: 'cn-changchun', region: '중국 화북·동북', province: '지린(吉林)', city: '창춘(长春)', lat: 43.8171, lng: 125.3235,
+        shops: ['靓聲唱片']
+      },
+
+      // 서북 (西北)
+      {
+        id: 'cn-xian', region: '중국 서북', province: '산시(陕西)', city: '시안(西安)', lat: 34.3416, lng: 108.9398,
+        shops: ['VINYLHOUSE黑胶房子', '樂與餌黑膠博物館', '旺角唱片店', '爱乐黑胶手作馆', '醉鸭唱片·黑胶酒馆', 'RE CAFÉ咖啡唱片馆']
+      },
+      {
+        id: 'cn-lanzhou', region: '중국 서북', province: '간쑤(甘肃)', city: '란저우(兰州)', lat: 36.0611, lng: 103.8343,
+        shops: ['乌鸦唱片', '黑胶咖啡']
+      },
+      {
+        id: 'cn-yinchuan', region: '중국 서북', province: '닝샤(宁夏)', city: '인촨(银川)', lat: 38.4872, lng: 106.2309,
+        shops: ['黑胶乐社', '100-Points']
+      },
+      {
+        id: 'cn-urumqi', region: '중국 서북', province: '신장(新疆)', city: '우루무치(乌鲁木齐)', lat: 43.8256, lng: 87.6168,
+        shops: ['又见留声机', 'DJ的店', '快乐音像店']
+      },
+      {
+        id: 'cn-yining', region: '중국 서북', province: '신장(新疆)', city: '이닝(伊宁)', lat: 43.9169, lng: 81.3242,
+        shops: ['Guga唱片店']
+      }
+    ];
+
+    // State
+    let activeRegion = '전체';
+    let searchQuery = '';
+    let selectedCityId = null;
+    let map;
+    const markers = {};
+
+    // Storage Helpers
+    function getCustomCities() {
+      try { return JSON.parse(localStorage.getItem(CUSTOM_SHOPS_KEY) || '[]'); }
+      catch { return []; }
+    }
+    function saveCustomCities(list) {
+      localStorage.setItem(CUSTOM_SHOPS_KEY, JSON.stringify(list));
+    }
+    function getAllCities() {
+      return [...BASE_CITIES_DATA, ...getCustomCities()];
+    }
+    function getAllShops() {
+      const list = [];
+      getAllCities().forEach(c => {
+        c.shops.forEach((name, idx) => {
+          list.push({
+            id: `${c.id}-${idx}`,
+            cityId: c.id,
+            region: c.region,
+            province: c.province,
+            city: c.city,
+            name
+          });
+        });
+      });
+      return list;
+    }
+
+    function getVisitedMap() {
+      try { return JSON.parse(localStorage.getItem(VISITED_KEY) || '{}'); }
+      catch { return {}; }
+    }
+    function setVisited(shopId, checked) {
+      const v = getVisitedMap();
+      if (checked) v[shopId] = true;
+      else delete v[shopId];
+      localStorage.setItem(VISITED_KEY, JSON.stringify(v));
+      updateStats();
+    }
+    function getMemosMap() {
+      try { return JSON.parse(localStorage.getItem(MEMO_KEY) || '{}'); }
+      catch { return {}; }
+    }
+    function setMemo(shopId, text) {
+      const m = getMemosMap();
+      if (text.trim()) m[shopId] = text.trim();
+      else delete m[shopId];
+      localStorage.setItem(MEMO_KEY, JSON.stringify(m));
+      showToast('메모가 저장되었습니다.');
+    }
+
+    // Init Global Map
+    function initMap() {
+      map = L.map('map', {
+        center: [24, 95],
+        zoom: 2,
+        zoomControl: true,
+        minZoom: 2
+      });
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19
+      }).addTo(map);
+    }
+
+    function createLpIcon(count, isActive = false) {
+      return L.divIcon({
+        className: 'lp-marker-wrap',
+        html: `
+          <div class="lp-pin ${isActive ? 'active' : ''}">
+            <div class="lp-disc"><div class="lp-label"></div></div>
+            <span class="lp-badge">${count}</span>
+          </div>
+        `,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+        popupAnchor: [0, -18]
+      });
+    }
+
+    // Filter Logic
+    function getFilteredCities() {
+      const q = searchQuery.trim().toLowerCase();
+      const allCities = getAllCities();
+      const allShops = getAllShops();
+
+      return allCities.map(city => {
+        if (activeRegion !== '전체' && city.region !== activeRegion) return null;
+        const cityShops = allShops.filter(s => s.cityId === city.id);
+        const cityMatch = !q ||
+          city.city.toLowerCase().includes(q) ||
+          city.province.toLowerCase().includes(q) ||
+          city.region.toLowerCase().includes(q);
+        const matchedShops = cityMatch
+          ? cityShops
+          : cityShops.filter(s => s.name.toLowerCase().includes(q));
+        if (matchedShops.length === 0) return null;
+        return { ...city, matchedShops };
+      }).filter(Boolean);
+    }
+
+    // Stats Update
+    function updateStats() {
+      const allCities = getAllCities();
+      const allShops = getAllShops();
+      const visited = getVisitedMap();
+      const vCount = allShops.filter(s => visited[s.id]).length;
+      document.getElementById('visitedCount').textContent = vCount;
+      document.getElementById('totalShopsCount').textContent = allShops.length;
+      document.getElementById('totalCitiesCount').textContent = allCities.length;
+    }
+
+    // Render Filter Buttons
+    function renderRegionFilters() {
+      const container = document.getElementById('regionFilters');
+      container.innerHTML = REGIONS.map(region => {
+        const active = region === activeRegion;
+        return `
+          <button data-region="${region}"
+            class="region-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+              active
+                ? 'bg-vinyl-amber/20 text-vinyl-gold border-vinyl-amber shadow-sm'
+                : 'bg-vinyl-card text-zinc-400 border-vinyl-border hover:text-zinc-200 hover:border-zinc-500'
+            }">
+            ${region}
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.region-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeRegion = btn.dataset.region;
+          renderAll(true);
+        });
+      });
+    }
+
+    // Build Popup Content
+    function buildPopupContent(cityObj) {
+      const visited = getVisitedMap();
+      const memos = getMemosMap();
+      const listHtml = cityObj.matchedShops.map(shop => {
+        const isChecked = !!visited[shop.id];
+        const memo = memos[shop.id] || '';
+        return `
+          <div class="py-2 border-b border-zinc-800 last:border-b-0">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" ${isChecked ? 'checked' : ''}
+                onchange="window.toggleShopVisit('${shop.id}', this.checked)"
+                class="mt-0.5 accent-amber-500 w-3.5 h-3.5 cursor-pointer" />
+              <span class="text-xs leading-snug ${isChecked ? 'line-through text-zinc-500' : 'text-zinc-100'}">${escapeHtml(shop.name)}</span>
+            </label>
+            ${memo ? `<p class="text-[10px] text-vinyl-gold/90 mt-1 pl-5"><i class="fa-solid fa-note-sticky mr-1"></i>${escapeHtml(memo)}</p>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="p-3.5">
+          <div class="pr-5">
+            <span class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-vinyl-amber/15 text-vinyl-gold border border-vinyl-amber/30 font-medium">
+              ${escapeHtml(cityObj.region)} · ${escapeHtml(cityObj.province)}
+            </span>
+            <h3 class="text-sm font-bold text-zinc-100 mt-1.5 flex items-center justify-between">
+              <span>${escapeHtml(cityObj.city)}</span>
+              <span class="text-[11px] font-normal text-vinyl-amber">${cityObj.matchedShops.length}개 매장</span>
+            </h3>
+          </div>
+          <div class="mt-2.5 max-h-56 overflow-y-auto custom-scroll pr-1 border-t border-zinc-700/70 pt-1">
+            ${listHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // Render Sidebar List
+    function renderSidebar(cities) {
+      const container = document.getElementById('shopListContainer');
+      const totalMatchedShops = cities.reduce((sum, c) => sum + c.matchedShops.length, 0);
+      document.getElementById('filteredCityCount').textContent = cities.length;
+      document.getElementById('filteredShopCount').textContent = totalMatchedShops;
+
+      if (!cities.length) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-zinc-500 text-sm">
+            <i class="fa-solid fa-record-vinyl text-3xl mb-2 opacity-40"></i>
+            <p>검색 조건에 맞는 레코드샵이 없습니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const visited = getVisitedMap();
+      const memos = getMemosMap();
+
+      container.innerHTML = cities.map(city => {
+        const isSelected = city.id === selectedCityId;
+        const doneCount = city.matchedShops.filter(s => visited[s.id]).length;
+        return `
+          <div data-city-id="${city.id}"
+            class="city-card rounded-xl border transition overflow-hidden ${
+              isSelected
+                ? 'bg-vinyl-card border-vinyl-amber shadow-lg shadow-amber-500/10'
+                : 'bg-vinyl-card/80 border-vinyl-border hover:border-zinc-600'
+            }">
+            <div onclick="window.focusCity('${city.id}')"
+              class="px-3.5 py-2.5 bg-zinc-900/70 border-b border-vinyl-border flex items-center justify-between cursor-pointer hover:bg-zinc-800/80 transition">
+              <div>
+                <div class="text-[10px] text-zinc-400">${escapeHtml(city.region)} · ${escapeHtml(city.province)}</div>
+                <h2 class="text-sm font-bold text-vinyl-gold flex items-center gap-1.5">
+                  <i class="fa-solid fa-location-dot text-xs text-vinyl-amber"></i>
+                  ${escapeHtml(city.city)}
+                </h2>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-vinyl-amber/15 text-vinyl-gold border border-vinyl-amber/30">
+                  ${doneCount} / ${city.matchedShops.length}
+                </span>
+              </div>
+            </div>
+
+            <div class="divide-y divide-zinc-800/80 px-3 py-1">
+              ${city.matchedShops.map(shop => {
+                const isChecked = !!visited[shop.id];
+                const memo = memos[shop.id] || '';
+                return `
+                  <div class="py-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''}
+                          onchange="window.toggleShopVisit('${shop.id}', this.checked)"
+                          class="mt-0.5 accent-amber-500 w-4 h-4 shrink-0 cursor-pointer" />
+                        <span class="text-xs leading-snug ${isChecked ? 'line-through text-zinc-500' : 'text-zinc-100'}">${escapeHtml(shop.name)}</span>
+                      </label>
+                      <button onclick="window.toggleMemoBox('${shop.id}')" title="메모 작성/수정"
+                        class="text-[11px] px-1.5 py-0.5 rounded ${memo ? 'text-vinyl-gold bg-vinyl-amber/15' : 'text-zinc-500 hover:text-zinc-300'} cursor-pointer shrink-0">
+                        <i class="fa-regular fa-note-sticky"></i>
+                      </button>
+                    </div>
+                    ${memo ? `<p class="text-[11px] text-vinyl-gold/90 mt-1.5 pl-6 break-words"><i class="fa-solid fa-quote-left text-[9px] mr-1 opacity-70"></i>${escapeHtml(memo)}</p>` : ''}
+                    <div id="memo-box-${shop.id}" class="hidden mt-2 pl-6 flex items-center gap-1.5">
+                      <input id="memo-input-${shop.id}" type="text" value="${escapeHtml(memo)}" placeholder="짧은 디깅 메모 입력..."
+                        class="flex-1 bg-vinyl-bg border border-zinc-700 focus:border-vinyl-amber rounded-md px-2 py-1 text-[11px] text-zinc-100 outline-none" />
+                      <button onclick="window.saveShopMemo('${shop.id}')"
+                        class="px-2 py-1 rounded-md bg-vinyl-amber hover:bg-vinyl-gold text-zinc-950 font-semibold text-[11px] cursor-pointer shrink-0">
+                        저장
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Render Map Markers
+    function renderMarkers(cities, shouldFit = false) {
+      Object.values(markers).forEach(m => map.removeLayer(m));
+      Object.keys(markers).forEach(k => delete markers[k]);
+
+      const bounds = [];
+      cities.forEach(city => {
+        const marker = L.marker([city.lat, city.lng], {
+          icon: createLpIcon(city.matchedShops.length, city.id === selectedCityId)
+        }).addTo(map);
+
+        marker.bindPopup(() => buildPopupContent(city), { maxWidth: 340, offset: [0, -6] });
+        marker.on('click', () => {
+          selectedCityId = city.id;
+          scrollToCityCard(city.id);
+        });
+
+        markers[city.id] = marker;
+        bounds.push([city.lat, city.lng]);
+      });
+
+      if (shouldFit && bounds.length > 0) {
+        if (bounds.length === 1) {
+          map.flyTo(bounds[0], 11, { duration: 0.9 });
+        } else {
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 12, animate: true, duration: 0.85 });
+        }
+      }
+    }
+
+    function scrollToCityCard(cityId) {
+      document.querySelectorAll('.city-card').forEach(el => {
+        const active = el.dataset.cityId === cityId;
+        el.classList.toggle('border-vinyl-amber', active);
+        el.classList.toggle('border-vinyl-border', !active);
+      });
+      const target = document.querySelector(`.city-card[data-city-id="${cityId}"]`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // Global Window Actions
+    window.focusCity = function(cityId) {
+      const city = getAllCities().find(c => c.id === cityId);
+      const marker = markers[cityId];
+      if (!city || !marker) return;
+      selectedCityId = cityId;
+      scrollToCityCard(cityId);
+      map.flyTo([city.lat, city.lng], Math.max(map.getZoom(), 9), { duration: 0.85 });
+      setTimeout(() => marker.openPopup(), 350);
+    };
+
+    window.toggleShopVisit = function(shopId, checked) {
+      setVisited(shopId, checked);
+      renderAll(false);
+    };
+
+    window.toggleMemoBox = function(shopId) {
+      const box = document.getElementById(`memo-box-${shopId}`);
+      if (!box) return;
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        document.getElementById(`memo-input-${shopId}`)?.focus();
+      }
+    };
+
+    window.saveShopMemo = function(shopId) {
+      const input = document.getElementById(`memo-input-${shopId}`);
+      if (!input) return;
+      setMemo(shopId, input.value);
+      renderAll(false);
+    };
+
+    function renderAll(shouldFit = false) {
+      updateStats();
+      renderRegionFilters();
+      const filteredCities = getFilteredCities();
+      renderSidebar(filteredCities);
+      renderMarkers(filteredCities, shouldFit);
+    }
+
+    // Search Events
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value;
+      clearSearchBtn.classList.toggle('hidden', !searchQuery);
+      renderAll(false);
+    });
+    clearSearchBtn.addEventListener('click', () => {
+      searchQuery = '';
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      renderAll(true);
+    });
+    document.getElementById('fitAllBtn').addEventListener('click', () => {
+      activeRegion = '전체';
+      renderAll(true);
+    });
+
+    // Add Shop Modal Events
+    const addModal = document.getElementById('addModal');
+    const openModal = () => addModal.classList.remove('hidden');
+    const closeModal = () => addModal.classList.add('hidden');
+
+    document.getElementById('openAddModalBtn').addEventListener('click', openModal);
+    document.getElementById('closeAddModalBtn').addEventListener('click', closeModal);
+    document.getElementById('cancelAddModalBtn').addEventListener('click', closeModal);
+    addModal.addEventListener('click', (e) => {
+      if (e.target === addModal) closeModal();
+    });
+
+    document.getElementById('addShopForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newShopName').value.trim();
+      const region = document.getElementById('newShopRegion').value;
+      const city = document.getElementById('newShopCity').value.trim();
+      const province = document.getElementById('newShopProvince').value.trim() || region;
+      const lat = parseFloat(document.getElementById('newShopLat').value);
+      const lng = parseFloat(document.getElementById('newShopLng').value);
+
+      if (!name || !city || isNaN(lat) || isNaN(lng)) return;
+
+      const custom = getCustomCities();
+      const newCityId = `custom-${Date.now()}`;
+      custom.push({
+        id: newCityId,
+        region,
+        province,
+        city,
+        lat,
+        lng,
+        shops: [name]
+      });
+      saveCustomCities(custom);
+
+      e.target.reset();
+      closeModal();
+      activeRegion = '전체';
+      selectedCityId = newCityId;
+      renderAll(false);
+      setTimeout(() => window.focusCity(newCityId), 150);
+      showToast(`'${name}' 매장이 지도에 추가되었습니다.`);
+    });
+
+    // Helpers
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    // Boot
+    window.addEventListener('load', () => {
+      initMap();
+      renderAll(true);
+    });
+  </script>
+</body>
+</html>
